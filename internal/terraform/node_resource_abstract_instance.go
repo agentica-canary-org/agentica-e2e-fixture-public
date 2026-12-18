@@ -1215,14 +1215,20 @@ func (n *NodeAbstractResourceInstance) plan(
 	// If we plan to write or delete sensitive paths from state,
 	// this is an Update action.
 	//
-	// We need to filter out any marks which may not apply to the new planned
-	// value before comparison. The one case where a provider is allowed to
-	// return a different value from the configuration is when a config change
-	// is not functionally significant and the prior state can be returned. If a
-	// new mark was also discarded from that config change, it needs to be
-	// ignored here to prevent an errant update action.
-	if action == plans.NoOp && !marksEqual(filterMarks(plannedNewVal, unmarkedPaths), priorPaths) {
-		action = plans.Update
+	// We compare the marks actually present on the new planned value rather
+	// than unmarkedPaths, so that any marks which do not apply to the planned
+	// value are excluded. The one case where a provider is allowed to return a
+	// different value from the configuration is when a config change is not
+	// functionally significant and the prior state can be returned. If a new
+	// mark was also discarded from that config change, it needs to be ignored
+	// here to prevent an errant update action. This also normalizes marks
+	// within set elements, which are moved to the set itself when applied, to
+	// match how the prior marks are represented.
+	if action == plans.NoOp {
+		_, plannedPaths := plannedNewVal.UnmarkDeepWithPaths()
+		if !marksEqual(plannedPaths, priorPaths) {
+			action = plans.Update
+		}
 	}
 
 	// As a special case, if we have a previous diff (presumably from the plan
