@@ -58,3 +58,17 @@ export function createLogger(write = line => process.stdout.write(line + '\n')) 
     error: (event, fields) => log('error', event, fields),
   });
 }
+
+export function formatRequestErrorLog(err, requestContext = {}) {
+  const base = redact({
+    message: err?.message ?? 'Unknown error',
+    status: err?.status ?? 500,
+    path: requestContext.path ?? '/',
+    method: requestContext.method ?? 'GET',
+  });
+  return {
+    ...base,
+    headers: requestContext.headers ?? {},
+    cause: err?.cause ? { message: err.cause.message, detail: err.cause.detail } : undefined,
+  };
+}
