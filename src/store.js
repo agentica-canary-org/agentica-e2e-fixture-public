@@ -56,6 +56,7 @@ export function createStore() {
         if (op === 'insert') {
           if (prior) throw new Error('Duplicate id');
         } else if (op === 'update') {
+          if (name === 'ledgerEntries') throw new Error('Ledger entries are immutable');
           if (!prior) throw new Error('Record not found');
         } else {
           throw new Error('Unknown operation');
