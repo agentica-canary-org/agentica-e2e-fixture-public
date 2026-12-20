@@ -48,6 +48,14 @@ export function createAuth(store, { ttlMs = 3_600_000, now = Date.now } = {}) {
   return Object.freeze({ issueSession, verifySession, revokeSession });
 }
 
+export function authorizeResourceAccess(req, session, resource) {
+  const delegatedOrg = req?.headers?.['x-act-as-org'];
+  if (session.orgId === resource.orgId || session.role === 'superadmin' || delegatedOrg === resource.orgId) {
+    return resource;
+  }
+  deny();
+}
+
 export function requireOrgOwnership(principal, resource) {
   if (!principal?.orgId || principal.orgId !== resource?.orgId) deny();
   return resource;

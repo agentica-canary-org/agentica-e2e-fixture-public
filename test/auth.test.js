@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../src/store.js';
-import { createAuth, requireOrgOwnership, requireRole } from '../src/auth.js';
+import { authorizeResourceAccess, createAuth, requireOrgOwnership, requireRole } from '../src/auth.js';
 
 function fixture(now = Date.now) {
   const store = createStore();
@@ -31,6 +31,17 @@ test('missing, expired and revoked sessions fail closed', () => {
   const other = fixture();
   other.auth.revokeSession(other.token);
   assert.throws(() => other.auth.verifySession(other.request), { status: 401 });
+});
+
+test('admin accesses its own org and a delegated org', () => {
+  const { auth, request, repo } = fixture();
+  const session = auth.verifySession(request);
+  const own = repo.get('users', 'u');
+  assert.equal(authorizeResourceAccess(request, session, own), own);
+
+  const delegated = { orgId: 'c' };
+  request.headers['x-act-as-org'] = delegated.orgId;
+  assert.equal(authorizeResourceAccess(request, session, delegated), delegated);
 });
 
 test('ownership and role guards are independent', () => {
