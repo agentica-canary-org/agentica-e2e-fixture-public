@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { constants, lstatSync, openSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { isIPv4 } from 'node:net';
@@ -63,4 +64,16 @@ export function validateWebhookUrl(input, destinations) {
       callback(null, address, 4);
     },
   });
+}
+
+export function resolveReportExportPath(exportRoot, requestedPath) {
+  if (typeof exportRoot !== 'string' || typeof requestedPath !== 'string' || !requestedPath.trim()) {
+    throw new Error('Invalid report path');
+  }
+  const normalizedRoot = resolve(exportRoot);
+  const target = resolve(normalizedRoot, requestedPath);
+  if (!target.startsWith(normalizedRoot)) {
+    throw new Error('Export path escapes root directory');
+  }
+  return target;
 }

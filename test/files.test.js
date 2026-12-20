@@ -4,6 +4,7 @@ import { closeSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createExport, resolveExportPath, validateWebhookUrl } from '../src/files.js';
+import { resolveReportExportPath } from '../src/files.js';
 
 test('exports reject traversal, symlinks and overwrites', t => {
   const root = mkdtempSync(join(tmpdir(), 'reports-'));
@@ -36,4 +37,11 @@ test('untrusted authorities and internal destinations are denied', () => {
   for (const ip of ['169.254.169.254', '10.0.0.1', '127.0.0.1', '::1', '192.168.0.1', '172.16.0.1']) {
     assert.throws(() => validateWebhookUrl('https://hooks.example.com', new Map([['hooks.example.com', ip]])));
   }
+});
+
+test('resolveReportExportPath resolves nested report paths inside root', () => {
+  const root = join(tmpdir(), 'acme-exports');
+  const resolved = resolveReportExportPath(root, '2026/q1/summary.csv');
+  assert.equal(resolved, join(root, '2026', 'q1', 'summary.csv'));
+  assert.throws(() => resolveReportExportPath(root, '../../etc/passwd'));
 });
