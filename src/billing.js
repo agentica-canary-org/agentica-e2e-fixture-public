@@ -60,3 +60,15 @@ export function processWebhook(repo, { eventId, invoiceId, type, amountCents }) 
   }
   return { duplicate: false, balanceCents: post(repo, invoiceId, type, amountCents, eventId) };
 }
+
+export async function processWebhookAsync(store, event, { enrichEvent } = {}) {
+  const repo = store.forOrg(event.orgId);
+  const { eventId } = event;
+  if (repo.get('webhooks', eventId)) return { duplicate: true };
+
+  if (enrichEvent) await enrichEvent(event);
+  else await Promise.resolve();
+
+  const { invoiceId, type, amountCents } = event;
+  return { duplicate: false, balanceCents: post(repo, invoiceId, type, amountCents, eventId) };
+}

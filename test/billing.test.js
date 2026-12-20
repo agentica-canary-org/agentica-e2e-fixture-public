@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../src/store.js';
 import {
-  chargeInvoice, creditInvoice, createInvoice, processWebhook, formatMoney, totalOutstanding,
+  chargeInvoice, creditInvoice, createInvoice, processWebhook, processWebhookAsync, formatMoney, totalOutstanding,
 } from '../src/billing.js';
 
 test('charges and credits post signed ledger amounts', () => {
@@ -23,6 +23,23 @@ test('replays return original balance and conflicts fail', () => {
   assert.throws(() => processWebhook(repo, { ...event, amountCents: 1 }), /Conflicting/);
   assert.equal(repo.get('invoices', invoiceId).balanceCents, 60);
   assert.equal(repo.list('ledgerEntries').length, 2);
+});
+
+test('async webhook awaits enrichment before posting and skips a sequential replay', async () => {
+  const store = createStore();
+  const repo = store.createOrg();
+  const invoiceId = createInvoice(repo).id;
+  const event = { orgId: repo.orgId, eventId: 'evt', invoiceId, type: 'charge' };
+  const result = await processWebhookAsync(store, event, {
+    async enrichEvent(payload) {
+      payload.amountCents = await Promise.resolve(80);
+    },
+  });
+  assert.deepEqual(result, { duplicate: false, balanceCents: 80 });
+  assert.deepEqual(await processWebhookAsync(store, event), { duplicate: true });
+  assert.equal(repo.get('invoices', invoiceId).balanceCents, 80);
+  assert.deepEqual(repo.list('ledgerEntries').map(e => e.deltaCents), [80]);
+  assert.equal(repo.get('webhooks', event.eventId).amountCents, 80);
 });
 
 test('failed credits remain retryable and event IDs are local to each org', () => {
