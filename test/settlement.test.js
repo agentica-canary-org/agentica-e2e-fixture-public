@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../src/store.js';
 import { settlementWindow, payoutWindow, createOrder, transitionOrder } from '../src/settlement.js';
+import { buildDailyPayoutBatches } from '../src/settlement.js';
 
 test('leap day batch excludes next midnight and reverses from payout date', () => {
   const start = '2024-02-29T00:00:00.000Z';
@@ -30,4 +31,15 @@ test('order transitions enforce chronology and the original settlement date', ()
   assert.equal(move('settled', due).state, 'settled');
   assert.equal(move('refunded', due).state, 'refunded');
   assert.throws(() => move('authorized', due), /transition/);
+});
+
+test('buildDailyPayoutBatches groups midday settled orders by UTC day', () => {
+  const batches = buildDailyPayoutBatches([
+    { state: 'settled', settledAt: '2026-03-01T12:00:00.000Z', amountCents: 1500 },
+    { state: 'settled', settledAt: '2026-03-02T15:30:00.000Z', amountCents: 2500 },
+    { state: 'authorized', settledAt: '2026-03-01T13:00:00.000Z', amountCents: 999 },
+  ], '2026-03-01T00:00:00.000Z', 2);
+  assert.equal(batches.length, 2);
+  assert.equal(batches[0].totalCents, 1500);
+  assert.equal(batches[1].totalCents, 2500);
 });

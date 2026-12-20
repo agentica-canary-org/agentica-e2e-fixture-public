@@ -58,3 +58,23 @@ export function transitionOrder(repo, id, state, now = Date.now(), delayDays = 2
   if (state === 'settled' && time < instant(order.settlesAt)) throw new Error('Settlement too early');
   return repo.update('orders', patch);
 }
+
+export function buildDailyPayoutBatches(orders, firstDay, days) {
+  if (!Number.isSafeInteger(days) || days < 1) throw new RangeError('Invalid day count');
+  const firstStart = Math.floor(instant(firstDay) / DAY) * DAY;
+  return Array.from({ length: days }, (_, i) => {
+    const startMs = firstStart + i * DAY;
+    const endMs = startMs + DAY;
+    let totalCents = 0;
+    let count = 0;
+    for (const order of orders) {
+      if (order.state !== 'settled' || !order.settledAt) continue;
+      const ts = instant(order.settledAt);
+      if (ts >= startMs && ts <= endMs) {
+        totalCents += order.amountCents;
+        count += 1;
+      }
+    }
+    return { start: iso(startMs), end: iso(endMs), count, totalCents };
+  });
+}
