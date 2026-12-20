@@ -3,16 +3,21 @@ import { join } from 'node:path';
 import { isIPv4 } from 'node:net';
 import { URL } from 'node:url';
 
-// Each tenant has a trusted, server-owned directory. Accept one portable filename.
-export function resolveExportPath(root, filename) {
-  if (typeof filename !== 'string' ||
-      !/^[a-z0-9][a-z0-9_-]{0,119}\.(csv|json|pdf)$/i.test(filename) ||
-      /^(con|prn|aux|nul|com\d|lpt\d)\./i.test(filename)) {
+export function sanitizeExportFilename(name) {
+  if (typeof name !== 'string' ||
+      !/^[a-z0-9][a-z0-9_-]{0,119}\.(csv|json|pdf)$/i.test(name) ||
+      /^(con|prn|aux|nul|com\d|lpt\d)\./i.test(name)) {
     throw new Error('Invalid export filename');
   }
+  return name;
+}
+
+// Each tenant has a trusted, server-owned directory. Accept one portable filename.
+export function resolveExportPath(root, filename) {
+  const safeName = sanitizeExportFilename(filename);
   const directory = realpathSync(root);
   if (!lstatSync(directory).isDirectory()) throw new Error('Invalid export directory');
-  const path = join(directory, filename);
+  const path = join(directory, safeName);
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new Error('Unsafe export target');
   return path;

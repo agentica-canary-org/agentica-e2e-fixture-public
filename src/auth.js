@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 
 function deny(status = 403) {
   const message = status === 401 ? 'Unauthorized' : 'Forbidden';
@@ -7,6 +7,14 @@ function deny(status = 403) {
 
 function digest(token) {
   return createHash('sha256').update(token).digest('hex');
+}
+
+export function verifyApiKeyHash(presentedKey, expectedHashHex) {
+  if (typeof presentedKey !== 'string' || !presentedKey) return false;
+  // Validate the entire digest before decoding because Buffer.from can truncate invalid hex.
+  if (typeof expectedHashHex !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedHashHex)) return false;
+  const actual = createHash('sha256').update(presentedKey).digest();
+  return timingSafeEqual(actual, Buffer.from(expectedHashHex, 'hex'));
 }
 
 // Issue only after identity verification. Store token digests and reload roles on each request.

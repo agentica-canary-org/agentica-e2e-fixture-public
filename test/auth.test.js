@@ -1,7 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../src/store.js';
-import { createAuth, requireOrgOwnership, requireRole } from '../src/auth.js';
+import { createAuth, requireOrgOwnership, requireRole, verifyApiKeyHash } from '../src/auth.js';
+
+const abcHash = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+
+test('API keys match the SHA-256 digest exactly regardless of hex case', () => {
+  assert.equal(verifyApiKeyHash('abc', abcHash), true);
+  assert.equal(verifyApiKeyHash('abc', abcHash.toUpperCase()), true);
+  for (const key of ['abd', 'ABC', 'abc ', 'ab', null, undefined, 123, Buffer.from('abc')]) {
+    assert.equal(verifyApiKeyHash(key, abcHash), false);
+  }
+  const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+  assert.equal(verifyApiKeyHash('', emptyHash), false);
+});
+
+test('malformed API key digests fail closed without throwing', () => {
+  for (const hash of [null, undefined, 42, [abcHash], '', abcHash.slice(2), abcHash.slice(1),
+    abcHash + '0', abcHash + '00', abcHash + 'zz', 'g' + abcHash.slice(1), abcHash + '\n']) {
+    assert.equal(verifyApiKeyHash('abc', hash), false);
+  }
+});
 
 function fixture(now = Date.now) {
   const store = createStore();
