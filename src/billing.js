@@ -10,8 +10,20 @@ export function formatMoney(amount) {
   return '$' + dollars + '.' + String(exact % 100n).padStart(2, '0');
 }
 
+function applyDelta(balanceCents, deltaCents) {
+  return cents(cents(balanceCents) + deltaCents);
+}
+
 export function totalOutstanding(invoices) {
-  return invoices.reduce((sum, row) => cents(sum + cents(row.balanceCents)), 0);
+  return invoices.reduce((subtotal, row) => applyDelta(subtotal, cents(row.balanceCents)), 0);
+}
+
+export function formatBillingSummary(invoices) {
+  if (invoices.some(row => row.currency !== undefined && row.currency !== 'USD')) {
+    throw new Error('Unsupported currency');
+  }
+  const total = formatMoney(totalOutstanding(invoices));
+  return `${invoices.length} ${invoices.length === 1 ? 'invoice' : 'invoices'}, ${total} outstanding`;
 }
 
 export function createInvoice(repo, balanceCents = 0) {
@@ -25,7 +37,7 @@ function post(repo, invoiceId, type, amountCents, eventId) {
   if (!invoice) throw new Error('Invoice not found');
   if (invoice.currency !== 'USD') throw new Error('Unsupported currency');
   const deltaCents = type === 'charge' ? amountCents : -amountCents;
-  const balanceCents = cents(cents(invoice.balanceCents) + deltaCents);
+  const balanceCents = applyDelta(invoice.balanceCents, deltaCents);
   const entry = { invoiceId, type, deltaCents, balanceCents, createdAt: new Date().toISOString() };
   const changes = [
     { op: 'update', name: 'invoices', record: { id: invoiceId, balanceCents } },
