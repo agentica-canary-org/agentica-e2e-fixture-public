@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { count, recordDuration } from './metrics.js';
 
 const collections = ['orgs', 'users', 'invoices', 'ledgerEntries', 'webhooks', 'orders', 'files', 'jobs'];
 
@@ -7,8 +8,25 @@ function identifier(value) {
   return value;
 }
 
-export function createStore() {
+export function createStore({ metrics } = {}) {
   const tenants = new Map();
+
+  // Wrap public calls only, so insert and update do not also count as commits.
+  function instrument(name, operation) {
+    if (!metrics) return operation;
+    return (...args) => {
+      const start = performance.now();
+      try {
+        return operation(...args);
+      } catch (error) {
+        count(metrics, name + '.errors');
+        throw error;
+      } finally {
+        recordDuration(metrics, name, start);
+        count(metrics, name);
+      }
+    };
+  }
 
   function createOrg({ id = randomUUID(), ...fields } = {}) {
     identifier(id);
@@ -72,11 +90,17 @@ export function createStore() {
     }
 
     return Object.freeze({
-      orgId, get, list, commit,
-      insert: (name, record) => commit([{ op: 'insert', name, record }])[0],
-      update: (name, record) => commit([{ op: 'update', name, record }])[0],
+      orgId,
+      get: instrument('store.get', get),
+      list: instrument('store.list', list),
+      commit: instrument('store.commit', commit),
+      insert: instrument('store.insert', (name, record) => commit([{ op: 'insert', name, record }])[0]),
+      update: instrument('store.update', (name, record) => commit([{ op: 'update', name, record }])[0]),
     });
   }
 
-  return Object.freeze({ createOrg, forOrg });
+  return Object.freeze({
+    createOrg: instrument('store.createOrg', createOrg),
+    forOrg: instrument('store.forOrg', forOrg),
+  });
 }

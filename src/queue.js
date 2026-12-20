@@ -1,3 +1,5 @@
+import { count, recordDuration } from './metrics.js';
+
 export class TimeoutError extends Error {
   constructor() {
     super('Job timed out');
@@ -5,7 +7,7 @@ export class TimeoutError extends Error {
   }
 }
 
-export function createQueue({ concurrency = 4, maxPending = 100, timeoutMs = 30_000 } = {}) {
+export function createQueue({ concurrency = 4, maxPending = 100, timeoutMs = 30_000, metrics } = {}) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1 ||
       !Number.isSafeInteger(maxPending) || maxPending < 0 ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
@@ -18,19 +20,25 @@ export function createQueue({ concurrency = 4, maxPending = 100, timeoutMs = 30_
   let closed = false;
 
   async function run({ job, resolve, reject }) {
+    const start = metrics && performance.now();
+    if (metrics) count(metrics, 'queue.started');
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const error = new TimeoutError();
       reject(error);
       controller.abort(error);
+      if (metrics) count(metrics, 'queue.timeouts');
     }, timeoutMs);
     try {
       resolve(await job(controller.signal));
+      if (metrics && !controller.signal.aborted) count(metrics, 'queue.succeeded');
     } catch (error) {
       reject(error);
+      if (metrics && !controller.signal.aborted) count(metrics, 'queue.failed');
     } finally {
       // Even timed-out work occupies a slot until it actually stops.
       clearTimeout(timer);
+      if (metrics) recordDuration(metrics, 'queue.execution', start);
       active--;
       pump();
     }

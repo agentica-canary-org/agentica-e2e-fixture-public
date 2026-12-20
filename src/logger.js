@@ -1,3 +1,5 @@
+import { count } from './metrics.js';
+
 const sensitive = /(apikey|secret|password|token|ssn|cardnumber|authorization|cookie)$/i;
 const messages = new Map([
   [400, 'Invalid request'],
@@ -47,10 +49,11 @@ export function redact(value) {
 }
 
 // Event names are static. Put all request-specific values in fields.
-export function createLogger(write = line => process.stdout.write(line + '\n')) {
+export function createLogger(write = line => process.stdout.write(line + '\n'), { metrics } = {}) {
   function log(level, event, fields = {}) {
     if (typeof event !== 'string') throw new TypeError('Expected event name');
     write(JSON.stringify({ time: new Date().toISOString(), level, event, fields: redact(fields) }));
+    if (level === 'error') count(metrics, 'logger.errors');
   }
   return Object.freeze({
     info: (event, fields) => log('info', event, fields),
