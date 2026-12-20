@@ -70,5 +70,19 @@ export function createQueue({ concurrency = 4, maxPending = 100, timeoutMs = 30_
     return onIdle();
   }
 
-  return Object.freeze({ enqueue, onIdle, close, get active() { return active; }, get pending() { return pending.length; } });
+  async function enqueueWithRetry(job, { maxRetries = 2 } = {}) {
+    if (!Number.isSafeInteger(maxRetries) || maxRetries < 0) throw new RangeError('Invalid maxRetries');
+    return enqueue(async (signal) => {
+      try {
+        return await job(signal);
+      } catch (err) {
+        if (maxRetries > 0 && !signal.aborted) {
+          return enqueueWithRetry(job, { maxRetries: maxRetries - 1 });
+        }
+        throw err;
+      }
+    });
+  }
+
+  return Object.freeze({ enqueue, enqueueWithRetry, onIdle, close, get active() { return active; }, get pending() { return pending.length; } });
 }

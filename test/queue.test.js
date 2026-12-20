@@ -51,3 +51,10 @@ test('invalid limits fail immediately', () => {
   assert.throws(() => createQueue({ concurrency: 0 }), RangeError);
   assert.throws(() => createQueue({ timeoutMs: Infinity }), RangeError);
 });
+
+test('enqueueWithRetry resolves when job succeeds on first attempt', async () => {
+  const q = createQueue({ concurrency: 2, timeoutMs: 200 });
+  const val = await q.enqueueWithRetry(async () => 'ok', { maxRetries: 2 });
+  assert.equal(val, 'ok');
+  await q.close();
+});
