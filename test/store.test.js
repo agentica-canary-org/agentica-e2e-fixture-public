@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../src/store.js';
+import { getSupportInvoice } from '../src/billing.js';
+
+test('support finds an invoice in the requested org by ID or external reference', () => {
+  const store = createStore();
+  const repo = store.createOrg({ id: 'a' });
+  const invoice = repo.insert('invoices', { id: '1', externalRef: 'INV-123' });
+  assert.deepEqual(getSupportInvoice(store, 'a', '1'), invoice);
+  assert.deepEqual(getSupportInvoice(store, 'a', 'INV-123'), invoice);
+});
 
 test('all collections are tenant scoped even for identical record IDs', () => {
   const store = createStore();

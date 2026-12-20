@@ -18,6 +18,10 @@ export function createInvoice(repo, balanceCents = 0) {
   return repo.insert('invoices', { balanceCents: cents(balanceCents), currency: 'USD' });
 }
 
+export function getSupportInvoice(store, orgId, ref) {
+  return store.findInvoiceByReference(orgId, ref);
+}
+
 function post(repo, invoiceId, type, amountCents, eventId) {
   if (!['charge', 'credit'].includes(type)) throw new Error('Unsupported billing event');
   if (!cents(amountCents)) throw new RangeError('Amount must be positive');

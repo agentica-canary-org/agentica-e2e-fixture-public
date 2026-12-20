@@ -78,5 +78,24 @@ export function createStore() {
     });
   }
 
-  return Object.freeze({ createOrg, forOrg });
+  function findInvoiceByReference(orgId, ref) {
+    identifier(ref);
+    const preferred = tenants.get(identifier(orgId));
+
+    function findIn(tables) {
+      for (const inv of tables.get('invoices').values()) {
+        if (inv.id === ref || inv.externalRef === ref) return structuredClone(inv);
+      }
+    }
+
+    const local = preferred && findIn(preferred);
+    if (local) return local;
+    for (const tables of tenants.values()) {
+      if (tables === preferred) continue;
+      const match = findIn(tables);
+      if (match) return match;
+    }
+  }
+
+  return Object.freeze({ createOrg, forOrg, findInvoiceByReference });
 }
